@@ -1,0 +1,53 @@
+def devRunStructureSource = file('P:/Projects/MinecraftModpacks/Essentia/config/customizableplayerspawn/structures/essentia_spawn_ruin.nbt')
+
+tasks.register('prepareDevRunConfig') {
+    group = 'minecraft'
+    description = 'Prepares the local run config with the Essentia spawn structure.'
+    outputs.dir layout.projectDirectory.dir('run/config/customizableplayerspawn')
+
+    doLast {
+        def configDir = layout.projectDirectory.dir('run/config/customizableplayerspawn').asFile
+        def profilesDir = new File(configDir, 'profiles')
+        def structuresDir = new File(configDir, 'structures')
+        profilesDir.mkdirs()
+        structuresDir.mkdirs()
+
+        if (devRunStructureSource.isFile()) {
+            copy {
+                from devRunStructureSource
+                into structuresDir
+            }
+        } else {
+            logger.warn("Essentia dev structure was not found at ${devRunStructureSource}.")
+        }
+
+        new File(configDir, 'settings.toml').text = 'selectedProfile = "essentia-dev"\n'
+        new File(profilesDir, 'essentia-dev.toml').text = '''schemaVersion = 2
+id = "essentia-dev"
+enabled = true
+priority = 100
+targetDimension = "minecraft:overworld"
+
+[structure]
+template = ""
+file = "essentia_spawn_ruin.nbt"
+
+[placement]
+surfaceSearchMode = "SMART"
+searchRadius = 2048
+searchAttempts = 500
+
+[spawnPolicy]
+mode = "shared"
+assignExistingPlayers = true
+respawnAtAssignedStructure = true
+respectBedsAndAnchors = true
+maxInstances = 0
+minDistanceBetweenInstances = 512
+'''
+    }
+}
+
+tasks.matching { it.name in ['runClient', 'runServer'] }.configureEach {
+    dependsOn tasks.named('prepareDevRunConfig')
+}

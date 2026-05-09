@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "package": "com.mayo.customizableplayerspawn.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "ExplosionMixin",
+    "FireBlockMixin",
+    "FlowingFluidMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
