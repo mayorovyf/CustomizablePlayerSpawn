@@ -1,14 +1,11 @@
 package com.mayo.customizableplayerspawn;
 
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.neoforge.client.gui.ConfigurationScreen;
-import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
+import net.fabricmc.api.ClientModInitializer;
 
-@Mod(value = CustomizablePlayerSpawnMod.MODID, dist = Dist.CLIENT)
-public class CustomizablePlayerSpawnClient {
-    public CustomizablePlayerSpawnClient(ModContainer container) {
-        container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
+public final class CustomizablePlayerSpawnClient implements ClientModInitializer {
+    @Override
+    public void onInitializeClient() {
+        // Client-only hooks are intentionally empty. Fabric does not require a client
+        // entry point for the server-side spawn logic or the marker block model.
     }
 }

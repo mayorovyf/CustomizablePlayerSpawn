@@ -12,10 +12,10 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.fml.loading.FMLPaths;
+import net.fabricmc.loader.api.FabricLoader;
 
 public final class SpawnProfiles {
     private static SpawnProfile activeProfile;
@@ -63,7 +63,7 @@ public final class SpawnProfiles {
         return active().targetDimensionKey();
     }
 
-    public static ResourceLocation structureTemplateId() {
+    public static Identifier structureTemplateId() {
         return active().structureTemplateId();
     }
 
@@ -103,7 +103,7 @@ public final class SpawnProfiles {
         return active().spawnAngle();
     }
 
-    public static java.util.Set<ResourceLocation> allowedBiomeIds() {
+    public static java.util.Set<Identifier> allowedBiomeIds() {
         return active().allowedBiomeIds();
     }
 
@@ -111,7 +111,7 @@ public final class SpawnProfiles {
         return active().allowsAnyBiome();
     }
 
-    public static java.util.Set<ResourceLocation> forbiddenSurfaceBlockIds() {
+    public static java.util.Set<Identifier> forbiddenSurfaceBlockIds() {
         return active().forbiddenSurfaceBlockIds();
     }
 
@@ -149,7 +149,7 @@ public final class SpawnProfiles {
 
     private static SpawnProfile loadActiveProfile() {
         SpawnProfile legacyProfile = SpawnProfile.legacy();
-        Path profilesDirectory = FMLPaths.CONFIGDIR.get().resolve(CustomizablePlayerSpawnMod.MODID).resolve("profiles");
+        Path profilesDirectory = FabricLoader.getInstance().getConfigDir().resolve(CustomizablePlayerSpawnMod.MODID).resolve("profiles");
         if (!Files.isDirectory(profilesDirectory)) {
             CustomizablePlayerSpawnMod.LOGGER.info("Using legacy spawn profile from customizableplayerspawn-common.toml.");
             return legacyProfile;

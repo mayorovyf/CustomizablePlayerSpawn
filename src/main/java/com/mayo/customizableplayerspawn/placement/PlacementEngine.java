@@ -13,7 +13,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
@@ -27,7 +27,7 @@ public final class PlacementEngine {
     private static final int CANDIDATE_FLUID_SCAN_RADIUS = 1;
 
     public Optional<PlacementResult> findOrigin(ServerLevel level, SpawnProfile profile, StructureTemplateBounds bounds) {
-        Set<ResourceLocation> allowedBiomes = profile.allowedBiomeIds();
+        Set<Identifier> allowedBiomes = profile.allowedBiomeIds();
         if (!profile.allowsAnyBiome() && allowedBiomes.isEmpty()) {
             CustomizablePlayerSpawnMod.LOGGER.error("The allowed biome list contains no valid biome ids.");
             return Optional.empty();
@@ -47,9 +47,9 @@ public final class PlacementEngine {
             ServerLevel level,
             SpawnProfile profile,
             StructureTemplateBounds bounds,
-            Set<ResourceLocation> allowedBiomes
+            Set<Identifier> allowedBiomes
     ) {
-        BlockPos vanillaSpawn = level.getSharedSpawnPos();
+        BlockPos vanillaSpawn = level.getRespawnData().pos();
         if (!isBiomeAllowed(level, profile, vanillaSpawn.getX(), vanillaSpawn.getZ(), allowedBiomes)) {
             return Optional.empty();
         }
@@ -78,11 +78,11 @@ public final class PlacementEngine {
             ServerLevel level,
             SpawnProfile profile,
             StructureTemplateBounds bounds,
-            Set<ResourceLocation> allowedBiomes
+            Set<Identifier> allowedBiomes
     ) {
         int searchRadius = profile.placement().searchRadius();
         int searchAttempts = profile.placement().searchAttempts();
-        BlockPos vanillaSpawn = level.getSharedSpawnPos();
+        BlockPos vanillaSpawn = level.getRespawnData().pos();
         int centerChunkX = vanillaSpawn.getX() >> 4;
         int centerChunkZ = vanillaSpawn.getZ() >> 4;
         int chunkRadius = Math.max(0, Mth.ceil((float) searchRadius / 16.0F));
@@ -136,7 +136,7 @@ public final class PlacementEngine {
             ServerLevel level,
             SpawnProfile profile,
             StructureTemplateBounds bounds,
-            Set<ResourceLocation> allowedBiomes
+            Set<Identifier> allowedBiomes
     ) {
         Optional<PlacementResult> dryOrigin = findIslandOrigin(level, profile, bounds, allowedBiomes, true);
         return dryOrigin.isPresent() ? dryOrigin : findIslandOrigin(level, profile, bounds, allowedBiomes, false);
@@ -146,12 +146,12 @@ public final class PlacementEngine {
             ServerLevel level,
             SpawnProfile profile,
             StructureTemplateBounds bounds,
-            Set<ResourceLocation> allowedBiomes,
+            Set<Identifier> allowedBiomes,
             boolean requireDryAnchor
     ) {
         int searchRadius = profile.placement().searchRadius();
         int searchAttempts = profile.placement().searchAttempts();
-        BlockPos vanillaSpawn = level.getSharedSpawnPos();
+        BlockPos vanillaSpawn = level.getRespawnData().pos();
         int centerChunkX = vanillaSpawn.getX() >> 4;
         int centerChunkZ = vanillaSpawn.getZ() >> 4;
         int chunkRadius = Math.max(0, Mth.ceil((float) searchRadius / 16.0F));
@@ -197,7 +197,7 @@ public final class PlacementEngine {
             ServerLevel level,
             SpawnProfile profile,
             StructureTemplateBounds bounds,
-            Set<ResourceLocation> allowedBiomes,
+            Set<Identifier> allowedBiomes,
             boolean embedded
     ) {
         int searchRadius = profile.placement().searchRadius();
@@ -364,8 +364,8 @@ public final class PlacementEngine {
     }
 
     private Optional<ColumnSurface> findSurfaceCandidate(ServerLevel level, SpawnProfile profile, int x, int z) {
-        int minY = level.getMinBuildHeight();
-        int maxY = level.getMaxBuildHeight() - 1;
+        int minY = level.getMinY();
+        int maxY = level.getMaxY() - 1;
         int searchTop = Mth.clamp(maxY + profile.placement().smartSearchTopOffset(), minY, maxY);
         int searchBottom = Mth.clamp(minY + profile.placement().smartSearchBottomOffset(), minY, maxY);
         if (searchTop < searchBottom) {
@@ -373,7 +373,7 @@ public final class PlacementEngine {
         }
 
         for (int y = searchTop; y >= searchBottom; y--) {
-            if (y <= minY || y + 1 >= level.getMaxBuildHeight()) {
+            if (y <= minY || y + 1 >= level.getMaxY()) {
                 continue;
             }
 
@@ -471,7 +471,7 @@ public final class PlacementEngine {
     private OptionalInt resolveIslandAnchorSurfaceY(ServerLevel level, int x, int z, boolean requireDryAnchor) {
         OptionalInt height = resolveGeneratedHeightmapY(level, x, z);
         int surfaceY = height.orElse(level.getSeaLevel() + 1) - 1;
-        surfaceY = Mth.clamp(surfaceY, level.getMinBuildHeight(), level.getMaxBuildHeight() - 2);
+        surfaceY = Mth.clamp(surfaceY, level.getMinY(), level.getMaxY() - 2);
         BlockState surfaceState = level.getBlockState(new BlockPos(x, surfaceY, z));
 
         if (isDangerous(surfaceState)) {
@@ -488,7 +488,7 @@ public final class PlacementEngine {
     private OptionalInt resolveGeneratedHeightmapY(ServerLevel level, int blockX, int blockZ) {
         level.getChunk(blockX >> 4, blockZ >> 4);
         int height = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, blockX, blockZ);
-        if (height <= level.getMinBuildHeight() + 1) {
+        if (height <= level.getMinY() + 1) {
             return OptionalInt.empty();
         }
 
@@ -500,16 +500,16 @@ public final class PlacementEngine {
     }
 
     private int clampPlacementY(ServerLevel level, int y) {
-        return Mth.clamp(y, level.getMinBuildHeight(), level.getMaxBuildHeight() - 1);
+        return Mth.clamp(y, level.getMinY(), level.getMaxY() - 1);
     }
 
     private boolean fitsBuildHeight(ServerLevel level, BlockPos origin, Vec3i footprintSize) {
         int originY = origin.getY();
         int topY = originY + Math.max(0, footprintSize.getY() - 1);
-        return originY >= level.getMinBuildHeight() && topY <= level.getMaxBuildHeight() - 1;
+        return originY >= level.getMinY() && topY <= level.getMaxY() - 1;
     }
 
-    private boolean isBiomeAllowed(ServerLevel level, SpawnProfile profile, int x, int z, Set<ResourceLocation> allowedBiomes) {
+    private boolean isBiomeAllowed(ServerLevel level, SpawnProfile profile, int x, int z, Set<Identifier> allowedBiomes) {
         if (profile.allowsAnyBiome()) {
             return true;
         }
@@ -517,7 +517,7 @@ public final class PlacementEngine {
         BlockPos probePos = new BlockPos(x, level.getSeaLevel(), z);
         return level.getBiome(probePos)
                 .unwrapKey()
-                .map(key -> allowedBiomes.contains(key.location()))
+                .map(key -> allowedBiomes.contains(key.identifier()))
                 .orElse(false);
     }
 
@@ -576,8 +576,8 @@ public final class PlacementEngine {
     private int countNearbyFluidBlocks(ServerLevel level, BlockPos origin, Vec3i footprintSize) {
         int minX = origin.getX() - CANDIDATE_FLUID_SCAN_RADIUS;
         int maxX = origin.getX() + Math.max(0, footprintSize.getX() - 1) + CANDIDATE_FLUID_SCAN_RADIUS;
-        int minY = Math.max(level.getMinBuildHeight(), origin.getY() - 1);
-        int maxY = Math.min(level.getMaxBuildHeight() - 1, origin.getY() + Math.max(1, footprintSize.getY()));
+        int minY = Math.max(level.getMinY(), origin.getY() - 1);
+        int maxY = Math.min(level.getMaxY() - 1, origin.getY() + Math.max(1, footprintSize.getY()));
         int minZ = origin.getZ() - CANDIDATE_FLUID_SCAN_RADIUS;
         int maxZ = origin.getZ() + Math.max(0, footprintSize.getZ() - 1) + CANDIDATE_FLUID_SCAN_RADIUS;
         int nearbyFluidBlocks = 0;

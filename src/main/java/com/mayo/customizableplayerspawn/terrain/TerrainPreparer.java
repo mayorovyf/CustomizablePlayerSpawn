@@ -45,7 +45,7 @@ public final class TerrainPreparer {
         int maxZ = structureMaxZ + padding;
         int structureSurfaceY = structureOrigin.getY() + bounds.minY() - 1;
         int clearTopY = Math.min(
-                level.getMaxBuildHeight() - 1,
+                level.getMaxY() - 1,
                 structureOrigin.getY() + bounds.maxY() + profile.terrain().clearVolumePadding() + 3
         );
         int preparedColumns = 0;
@@ -101,7 +101,7 @@ public final class TerrainPreparer {
                 ? Mth.floor(deterministicNoise(level.getSeed(), x, z, 31) * 3.0D) - 1
                 : 0;
         int targetY = structureSurfaceY - drop + noiseOffset;
-        return OptionalInt.of(Mth.clamp(targetY, level.getMinBuildHeight(), level.getMaxBuildHeight() - 2));
+        return OptionalInt.of(Mth.clamp(targetY, level.getMinY(), level.getMaxY() - 2));
     }
 
     private int interiorMicroRelief(ServerLevel level, SpawnProfile profile, int x, int z) {
@@ -122,11 +122,11 @@ public final class TerrainPreparer {
     }
 
     private void prepareIslandColumn(ServerLevel level, SpawnProfile profile, int x, int z, int targetSurfaceY, int clearTopY) {
-        int minBuildY = level.getMinBuildHeight();
+        int minBuildY = level.getMinY();
         int currentSurfaceY = Mth.clamp(
                 level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1,
                 minBuildY,
-                level.getMaxBuildHeight() - 1
+                level.getMaxY() - 1
         );
         int fillStartY = Math.max(minBuildY, Math.min(currentSurfaceY, targetSurfaceY) - 4);
         int flags = StructurePlacementService.worldEditFlags(profile);
@@ -163,7 +163,7 @@ public final class TerrainPreparer {
 
     private BlockState resolveLocalTerrainTopBlock(ServerLevel level, SpawnProfile profile, int x, int z) {
         int surfaceY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
-        if (surfaceY > level.getMinBuildHeight()) {
+        if (surfaceY > level.getMinY()) {
             BlockState localState = level.getBlockState(new BlockPos(x, surfaceY, z));
             if (isNaturalTerrainTop(localState)) {
                 return localState;
@@ -175,7 +175,7 @@ public final class TerrainPreparer {
 
     private void clearStructureVolume(ServerLevel level, SpawnProfile profile, BlockPos structureOrigin, StructureTemplateBounds bounds) {
         int padding = profile.terrain().clearVolumePadding();
-        int maxY = Math.min(level.getMaxBuildHeight() - 1, structureOrigin.getY() + bounds.maxY() + padding);
+        int maxY = Math.min(level.getMaxY() - 1, structureOrigin.getY() + bounds.maxY() + padding);
         int flags = StructurePlacementService.worldEditFlags(profile);
         int clearedBlocks = 0;
 
@@ -183,7 +183,7 @@ public final class TerrainPreparer {
             long column = entry.getKey();
             int x = structureOrigin.getX() + StructureTemplateBounds.columnX(column);
             int z = structureOrigin.getZ() + StructureTemplateBounds.columnZ(column);
-            int minY = Math.max(level.getMinBuildHeight(), structureOrigin.getY() + entry.getValue());
+            int minY = Math.max(level.getMinY(), structureOrigin.getY() + entry.getValue());
             for (int y = minY; y <= maxY; y++) {
                 BlockPos pos = new BlockPos(x, y, z);
                 BlockState state = level.getBlockState(pos);
@@ -228,7 +228,7 @@ public final class TerrainPreparer {
 
             for (int depth = 1; depth <= maxDepth; depth++) {
                 int y = bottomY - depth;
-                if (y < level.getMinBuildHeight()) {
+                if (y < level.getMinY()) {
                     break;
                 }
 
@@ -259,7 +259,7 @@ public final class TerrainPreparer {
     }
 
     private BlockState supportFillState(ServerLevel level, SpawnProfile profile, int x, int z, int bottomY) {
-        int minY = Math.max(level.getMinBuildHeight(), bottomY - profile.terrain().supportVoidMaxFillDepth() - 2);
+        int minY = Math.max(level.getMinY(), bottomY - profile.terrain().supportVoidMaxFillDepth() - 2);
         for (int y = bottomY - 1; y >= minY; y--) {
             BlockState state = level.getBlockState(new BlockPos(x, y, z));
             if (canFillSupportVoid(level, new BlockPos(x, y, z), state)) {

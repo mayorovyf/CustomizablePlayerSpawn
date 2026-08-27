@@ -10,12 +10,12 @@ import java.util.Set;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.fml.loading.FMLPaths;
+import net.fabricmc.loader.api.FabricLoader;
 
 public record SpawnProfile(
         int schemaVersion,
@@ -91,13 +91,13 @@ public record SpawnProfile(
     }
 
     public ResourceKey<Level> targetDimensionKey() {
-        return ResourceKey.create(Registries.DIMENSION, parseResourceLocation(targetDimension, Level.OVERWORLD.location()));
+        return ResourceKey.create(Registries.DIMENSION, parseIdentifier(targetDimension, Level.OVERWORLD.identifier()));
     }
 
-    public ResourceLocation structureTemplateId() {
-        return parseResourceLocation(
+    public Identifier structureTemplateId() {
+        return parseIdentifier(
                 structure.template(),
-                ResourceLocation.tryParse(CustomizablePlayerSpawnMod.MODID + ":start_spawn")
+                Identifier.tryParse(CustomizablePlayerSpawnMod.MODID + ":start_spawn")
         );
     }
 
@@ -118,7 +118,7 @@ public record SpawnProfile(
     }
 
     public Path externalStructureBaseDirectory() {
-        return FMLPaths.CONFIGDIR.get().resolve(CustomizablePlayerSpawnMod.MODID).resolve("structures");
+        return FabricLoader.getInstance().getConfigDir().resolve(CustomizablePlayerSpawnMod.MODID).resolve("structures");
     }
 
     public Optional<Path> externalStructureTemplatePath() {
@@ -137,7 +137,7 @@ public record SpawnProfile(
         return anchor.spawnAngle();
     }
 
-    public Set<ResourceLocation> allowedBiomeIds() {
+    public Set<Identifier> allowedBiomeIds() {
         return resourceLocationSet(allowedBiomes);
     }
 
@@ -145,7 +145,7 @@ public record SpawnProfile(
         return allowedBiomes.isEmpty();
     }
 
-    public Set<ResourceLocation> forbiddenSurfaceBlockIds() {
+    public Set<Identifier> forbiddenSurfaceBlockIds() {
         return resourceLocationSet(placement.forbiddenSurfaceBlocks());
     }
 
@@ -193,10 +193,10 @@ public record SpawnProfile(
         return values.stream().map(String::valueOf).toList();
     }
 
-    private static Set<ResourceLocation> resourceLocationSet(List<String> values) {
-        Set<ResourceLocation> ids = new LinkedHashSet<>();
+    private static Set<Identifier> resourceLocationSet(List<String> values) {
+        Set<Identifier> ids = new LinkedHashSet<>();
         for (String entry : values) {
-            ResourceLocation id = ResourceLocation.tryParse(entry);
+            Identifier id = Identifier.tryParse(entry);
             if (id != null) {
                 ids.add(id);
             }
@@ -204,8 +204,8 @@ public record SpawnProfile(
         return ids;
     }
 
-    private static ResourceLocation parseResourceLocation(String value, ResourceLocation fallback) {
-        ResourceLocation parsed = ResourceLocation.tryParse(value);
+    private static Identifier parseIdentifier(String value, Identifier fallback) {
+        Identifier parsed = Identifier.tryParse(value);
         return parsed != null ? parsed : fallback;
     }
 
@@ -237,7 +237,7 @@ public record SpawnProfile(
     }
 
     private static BlockState blockStateByName(String name, Block fallback) {
-        ResourceLocation id = ResourceLocation.tryParse(name);
+        Identifier id = Identifier.tryParse(name);
         if (id == null) {
             return fallback.defaultBlockState();
         }

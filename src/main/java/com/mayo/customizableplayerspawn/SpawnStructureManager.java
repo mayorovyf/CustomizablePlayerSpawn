@@ -10,25 +10,21 @@ import com.mayo.customizableplayerspawn.structure.StructureTemplateBounds;
 import com.mayo.customizableplayerspawn.structure.StructureTemplateProvider;
 import com.mayo.customizableplayerspawn.terrain.TerrainPreparer;
 import java.util.Optional;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.storage.LevelData;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
-import net.minecraft.world.level.portal.DimensionTransition;
+import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerRespawnPositionEvent;
-import net.neoforged.neoforge.event.server.ServerStartingEvent;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
-public class SpawnStructureManager {
-    private static final String PLAYER_SPAWN_DATA_KEY = CustomizablePlayerSpawnMod.MODID + ".initial_spawn_applied";
+public final class SpawnStructureManager {
     private static final Vec3i STANDALONE_SPAWN_FOOTPRINT = new Vec3i(1, 2, 1);
     private static final StructureTemplateProvider STRUCTURE_TEMPLATE_PROVIDER = new StructureTemplateProvider();
     private static final PlacementEngine PLACEMENT_ENGINE = new PlacementEngine();
@@ -36,19 +32,24 @@ public class SpawnStructureManager {
     private static final SpawnAnchorResolver ANCHOR_RESOLVER = new SpawnAnchorResolver();
     private static final PostPlacementProcessor POST_PLACEMENT_PROCESSOR = new PostPlacementProcessor();
 
-    @SubscribeEvent
-    public void onServerStarting(ServerStartingEvent event) {
+    private SpawnStructureManager() {
+    }
+
+    public static void registerEvents() {
+        ServerLifecycleEvents.SERVER_STARTING.register(SpawnStructureManager::onServerStarting);
+        ServerPlayerEvents.JOIN.register(SpawnStructureManager::onPlayerLoggedIn);
+        ServerPlayerEvents.AFTER_RESPAWN.register(SpawnStructureManager::onPlayerRespawn);
+        ServerTickEvents.END_SERVER_TICK.register(server -> PostPlacementProcessor.tick());
+    }
+
+    private static void onServerStarting(MinecraftServer server) {
+        Config.load();
         SpawnProfiles.reload();
         PostPlacementProcessor.clear();
     }
 
-    @SubscribeEvent
-    public void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player)) {
-            return;
-        }
-
-        MinecraftServer server = player.getServer();
+    private static void onPlayerLoggedIn(ServerPlayer player) {
+        MinecraftServer server = player.level().getServer();
         if (server == null) {
             return;
         }
@@ -65,26 +66,23 @@ public class SpawnStructureManager {
 
         ensureRespawnPosition(player, resolvedSpawn.get());
 
-        if (hasInitialSpawnBeenApplied(player)) {
+        if (data.hasInitialSpawnBeenApplied(player.getUUID())) {
             return;
         }
 
-        applyInitialSpawn(player, resolvedSpawn.get());
+        applyInitialSpawn(player, resolvedSpawn.get(), data);
     }
 
-    @SubscribeEvent
-    public void onPlayerRespawnPosition(PlayerRespawnPositionEvent event) {
-        if (event.isFromEndFight()) {
+    private static void onPlayerRespawn(ServerPlayer oldPlayer, ServerPlayer player, boolean alive) {
+        if (alive) {
             return;
         }
 
-        ServerPlayer player = (ServerPlayer) event.getEntity();
-
-        if (player.getRespawnPosition() != null) {
+        if (player.getRespawnConfig() != null) {
             return;
         }
 
-        MinecraftServer server = player.getServer();
+        MinecraftServer server = player.level().getServer();
         if (server == null) {
             return;
         }
@@ -96,27 +94,14 @@ public class SpawnStructureManager {
 
         SpawnStructureSavedData.ResolvedSpawn spawn = resolvedSpawn.get();
         ensureRespawnPosition(player, spawn);
-        event.setDimensionTransition(new DimensionTransition(
-                spawn.level(),
-                spawn.teleportPosition(),
-                Vec3.ZERO,
-                spawn.spawnAngle(),
-                0.0F,
-                DimensionTransition.DO_NOTHING
-        ));
-        event.setCopyOriginalSpawnPosition(false);
-    }
-
-    @SubscribeEvent
-    public void onServerTick(ServerTickEvent.Post event) {
-        PostPlacementProcessor.tick();
+        teleportToResolvedSpawn(player, spawn);
     }
 
     private static Optional<SpawnStructureSavedData.ResolvedSpawn> createConfiguredSpawn(MinecraftServer server, SpawnStructureSavedData data) {
         SpawnProfile profile = SpawnProfiles.active();
         ServerLevel targetLevel = server.getLevel(profile.targetDimensionKey());
         if (targetLevel == null) {
-            CustomizablePlayerSpawnMod.LOGGER.error("Configured spawn dimension {} does not exist.", profile.targetDimensionKey().location());
+            CustomizablePlayerSpawnMod.LOGGER.error("Configured spawn dimension {} does not exist.", profile.targetDimensionKey().identifier());
             return Optional.empty();
         }
 
@@ -147,7 +132,7 @@ public class SpawnStructureManager {
             CustomizablePlayerSpawnMod.LOGGER.error(
                     "Unable to find a valid position for {} in dimension {} after {} attempts.",
                     templateDescription,
-                    targetLevel.dimension().location(),
+                    targetLevel.dimension().identifier(),
                     profile.placement().searchAttempts()
             );
             return Optional.empty();
@@ -176,13 +161,13 @@ public class SpawnStructureManager {
         BlockPos spawnPos = anchor.get().spawnPos();
         float spawnAngle = anchor.get().angle();
 
-        targetLevel.setDefaultSpawnPos(spawnPos, spawnAngle);
+        targetLevel.setRespawnData(LevelData.RespawnData.of(targetLevel.dimension(), spawnPos, spawnAngle, 0.0F));
         data.setGenerated(targetLevel.dimension(), spawnPos, spawnAngle, structureOrigin);
 
         CustomizablePlayerSpawnMod.LOGGER.info(
                 "Created start structure {} in {} at origin {} with spawn {} using placement={} anchor={}.",
                 templateDescription,
-                targetLevel.dimension().location(),
+                targetLevel.dimension().identifier(),
                 structureOrigin,
                 spawnPos,
                 placementResult.get().strategy(),
@@ -202,7 +187,7 @@ public class SpawnStructureManager {
         if (origin.isEmpty()) {
             CustomizablePlayerSpawnMod.LOGGER.error(
                     "Unable to find a valid standalone spawn position in dimension {} after {} attempts.",
-                    targetLevel.dimension().location(),
+                    targetLevel.dimension().identifier(),
                     profile.placement().searchAttempts()
             );
             return Optional.empty();
@@ -216,12 +201,12 @@ public class SpawnStructureManager {
         );
         float spawnAngle = profile.spawnAngle();
 
-        targetLevel.setDefaultSpawnPos(spawnPos, spawnAngle);
+        targetLevel.setRespawnData(LevelData.RespawnData.of(targetLevel.dimension(), spawnPos, spawnAngle, 0.0F));
         data.setGenerated(targetLevel.dimension(), spawnPos, spawnAngle, spawnOrigin);
 
         CustomizablePlayerSpawnMod.LOGGER.info(
                 "Configured standalone spawn in {} at {}.",
-                targetLevel.dimension().location(),
+                targetLevel.dimension().identifier(),
                 spawnPos
         );
 
@@ -241,43 +226,45 @@ public class SpawnStructureManager {
         }
     }
 
-    private static void applyInitialSpawn(ServerPlayer player, SpawnStructureSavedData.ResolvedSpawn spawn) {
+    private static void applyInitialSpawn(
+            ServerPlayer player,
+            SpawnStructureSavedData.ResolvedSpawn spawn,
+            SpawnStructureSavedData data
+    ) {
         teleportToResolvedSpawn(player, spawn);
         ensureRespawnPosition(player, spawn);
 
-        markInitialSpawnApplied(player);
+        data.markInitialSpawnApplied(player.getUUID());
 
         CustomizablePlayerSpawnMod.LOGGER.info(
                 "Applied initial custom spawn for {} at {} in {}.",
-                player.getGameProfile().getName(),
+                player.getGameProfile().name(),
                 spawn.spawnPos(),
-                spawn.level().dimension().location()
+                spawn.level().dimension().identifier()
         );
     }
 
     private static void teleportToResolvedSpawn(ServerPlayer player, SpawnStructureSavedData.ResolvedSpawn spawn) {
-        Vec3 position = spawn.teleportPosition();
-        player.teleportTo(spawn.level(), position.x, position.y, position.z, spawn.spawnAngle(), 0.0F);
+        player.teleport(new TeleportTransition(
+                spawn.level(),
+                spawn.teleportPosition(),
+                Vec3.ZERO,
+                spawn.spawnAngle(),
+                0.0F,
+                TeleportTransition.DO_NOTHING
+        ));
     }
 
     private static void ensureRespawnPosition(ServerPlayer player, SpawnStructureSavedData.ResolvedSpawn spawn) {
-        if (player.getRespawnPosition() == null) {
-            player.setRespawnPosition(spawn.level().dimension(), spawn.spawnPos(), spawn.spawnAngle(), true, false);
+        if (player.getRespawnConfig() == null) {
+            player.setRespawnPosition(
+                    new ServerPlayer.RespawnConfig(
+                            LevelData.RespawnData.of(spawn.level().dimension(), spawn.spawnPos(), spawn.spawnAngle(), 0.0F),
+                            true
+                    ),
+                    false
+            );
         }
-    }
-
-    private static boolean hasInitialSpawnBeenApplied(ServerPlayer player) {
-        return getPersistedPlayerData(player).getBoolean(PLAYER_SPAWN_DATA_KEY);
-    }
-
-    private static void markInitialSpawnApplied(ServerPlayer player) {
-        getPersistedPlayerData(player).putBoolean(PLAYER_SPAWN_DATA_KEY, true);
-    }
-
-    private static CompoundTag getPersistedPlayerData(ServerPlayer player) {
-        CompoundTag persisted = player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
-        player.getPersistentData().put(Player.PERSISTED_NBT_TAG, persisted);
-        return persisted;
     }
 
 }

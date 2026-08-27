@@ -1,44 +1,58 @@
 package com.mayo.customizableplayerspawn;
 
-import com.mojang.logging.LogUtils;
-import org.slf4j.Logger;
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.config.ModConfig;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
-import net.neoforged.neoforge.registries.DeferredBlock;
-import net.neoforged.neoforge.registries.DeferredItem;
-import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.material.MapColor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
-@Mod(CustomizablePlayerSpawnMod.MODID)
-public class CustomizablePlayerSpawnMod {
+public final class CustomizablePlayerSpawnMod implements ModInitializer {
     public static final String MODID = "customizableplayerspawn";
-    public static final Logger LOGGER = LogUtils.getLogger();
+    public static final Logger LOGGER = LoggerFactory.getLogger(MODID);
 
-    public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(MODID);
-    public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MODID);
+    public static final Identifier PLAYER_SPAWN_MARKER_ID = id("player_spawn_marker");
+    public static final Block PLAYER_SPAWN_MARKER = registerMarkerBlock();
+    public static final BlockItem PLAYER_SPAWN_MARKER_ITEM = registerMarkerItem();
 
-    public static final DeferredBlock<Block> PLAYER_SPAWN_MARKER = BLOCKS.register("player_spawn_marker", PlayerSpawnMarkerBlock::new);
-    public static final DeferredItem<BlockItem> PLAYER_SPAWN_MARKER_ITEM = ITEMS.registerSimpleBlockItem("player_spawn_marker", PLAYER_SPAWN_MARKER);
-
-    public CustomizablePlayerSpawnMod(IEventBus modEventBus, ModContainer modContainer) {
-        BLOCKS.register(modEventBus);
-        ITEMS.register(modEventBus);
-
-        modEventBus.addListener(this::addCreative);
-        modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
-
-        NeoForge.EVENT_BUS.register(new SpawnStructureManager());
+    @Override
+    public void onInitialize() {
+        Config.load();
+        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS)
+                .register(entries -> entries.accept(PLAYER_SPAWN_MARKER_ITEM));
+        SpawnStructureManager.registerEvents();
     }
 
-    private void addCreative(BuildCreativeModeTabContentsEvent event) {
-        if (event.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) {
-            event.accept(PLAYER_SPAWN_MARKER_ITEM);
-        }
+    public static Identifier id(String path) {
+        return Identifier.fromNamespaceAndPath(MODID, path);
+    }
+
+    private static Block registerMarkerBlock() {
+        ResourceKey<Block> key = ResourceKey.create(Registries.BLOCK, PLAYER_SPAWN_MARKER_ID);
+        Block block = new PlayerSpawnMarkerBlock(BlockBehaviour.Properties.of()
+                .setId(key)
+                .mapColor(MapColor.COLOR_RED)
+                .strength(1.0F)
+                .sound(SoundType.METAL));
+        return Registry.register(BuiltInRegistries.BLOCK, PLAYER_SPAWN_MARKER_ID, block);
+    }
+
+    private static BlockItem registerMarkerItem() {
+        ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, PLAYER_SPAWN_MARKER_ID);
+        BlockItem item = new BlockItem(
+                PLAYER_SPAWN_MARKER,
+                new Item.Properties().setId(key).useBlockDescriptionPrefix()
+        );
+        return Registry.register(BuiltInRegistries.ITEM, PLAYER_SPAWN_MARKER_ID, item);
     }
 }

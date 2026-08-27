@@ -10,7 +10,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 public final class SpawnPointValidator {
     public boolean isSafe(ServerLevel level, SpawnProfile profile, BlockPos pos) {
-        if (pos.getY() <= level.getMinBuildHeight() || pos.getY() + 1 >= level.getMaxBuildHeight()) {
+        if (pos.getY() <= level.getMinY() || pos.getY() + 1 >= level.getMaxY()) {
             return false;
         }
 

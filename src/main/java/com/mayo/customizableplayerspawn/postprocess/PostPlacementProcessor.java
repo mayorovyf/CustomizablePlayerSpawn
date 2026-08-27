@@ -82,11 +82,11 @@ public final class PostPlacementProcessor {
     ) {
         for (StructureTemplate.StructureBlockInfo blockInfo : template.filterBlocks(structureOrigin, settings, Blocks.STRUCTURE_BLOCK)) {
             CompoundTag tag = blockInfo.nbt();
-            if (tag == null || !STRUCTURE_BLOCK_DATA_MODE.equals(tag.getString(STRUCTURE_BLOCK_MODE_TAG))) {
+            if (tag == null || !STRUCTURE_BLOCK_DATA_MODE.equals(tag.getStringOr(STRUCTURE_BLOCK_MODE_TAG, ""))) {
                 continue;
             }
 
-            handleDataMarker(level, blockInfo.pos(), tag.getString(STRUCTURE_BLOCK_METADATA_TAG), settings);
+            handleDataMarker(level, blockInfo.pos(), tag.getStringOr(STRUCTURE_BLOCK_METADATA_TAG, ""), settings);
         }
     }
 
@@ -102,8 +102,8 @@ public final class PostPlacementProcessor {
         int flags = StructurePlacementService.worldEditFlags(profile);
         int minX = structureOrigin.getX() + bounds.minX() - 1;
         int maxX = structureOrigin.getX() + bounds.maxX() + 1;
-        int minY = Math.max(level.getMinBuildHeight(), structureOrigin.getY() + bounds.minY() - 1);
-        int maxY = Math.min(level.getMaxBuildHeight() - 1, structureOrigin.getY() + bounds.maxY() + 1);
+        int minY = Math.max(level.getMinY(), structureOrigin.getY() + bounds.minY() - 1);
+        int maxY = Math.min(level.getMaxY() - 1, structureOrigin.getY() + bounds.maxY() + 1);
         int minZ = structureOrigin.getZ() + bounds.minZ() - 1;
         int maxZ = structureOrigin.getZ() + bounds.maxZ() + 1;
         BlockPos.MutableBlockPos mutablePos = new BlockPos.MutableBlockPos();
@@ -133,8 +133,8 @@ public final class PostPlacementProcessor {
     private void refreshStructureLighting(ServerLevel level, SpawnProfile profile, BlockPos structureOrigin, StructureTemplateBounds bounds) {
         int minX = structureOrigin.getX() + bounds.minX() - LIGHT_REFRESH_PADDING;
         int maxX = structureOrigin.getX() + bounds.maxX() + LIGHT_REFRESH_PADDING;
-        int minY = Math.max(level.getMinBuildHeight(), structureOrigin.getY() + bounds.minY() - LIGHT_REFRESH_PADDING);
-        int maxY = Math.min(level.getMaxBuildHeight() - 1, structureOrigin.getY() + bounds.maxY() + LIGHT_REFRESH_PADDING);
+        int minY = Math.max(level.getMinY(), structureOrigin.getY() + bounds.minY() - LIGHT_REFRESH_PADDING);
+        int maxY = Math.min(level.getMaxY() - 1, structureOrigin.getY() + bounds.maxY() + LIGHT_REFRESH_PADDING);
         int minZ = structureOrigin.getZ() + bounds.minZ() - LIGHT_REFRESH_PADDING;
         int maxZ = structureOrigin.getZ() + bounds.maxZ() + LIGHT_REFRESH_PADDING;
         BlockPos.MutableBlockPos mutablePos = new BlockPos.MutableBlockPos();

@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "customizableplayerspawn",
+  "version": "${version}",
+  "name": "Customizable Player Spawn",
+  "description": "Generates a configurable start structure and uses its marker as the player spawn point.",
+  "authors": [
+    "mayo"
+  ],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.mayo.customizableplayerspawn.CustomizablePlayerSpawnMod"
+    ],
+    "client": [
+      "com.mayo.customizableplayerspawn.CustomizablePlayerSpawnClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "minecraft": "~${minecraft_version}",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

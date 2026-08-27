@@ -9,7 +9,7 @@ import java.util.Optional;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
@@ -33,7 +33,7 @@ public final class StructureTemplateProvider {
             return Optional.empty();
         }
 
-        ResourceLocation templateId = profile.structureTemplateId();
+        Identifier templateId = profile.structureTemplateId();
         Optional<StructureTemplate> optionalTemplate = server.getStructureManager().get(templateId);
         if (optionalTemplate.isEmpty()) {
             CustomizablePlayerSpawnMod.LOGGER.error(

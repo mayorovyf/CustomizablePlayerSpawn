@@ -4,6 +4,8 @@
 
 Customizable Player Spawn changes the way players first appear in a world. With this mod, you can choose a custom starting location instead of using the default spawn.
 
+This build targets Minecraft `1.21.11` with Fabric and requires Fabric API and Java 21.
+
 The mod can place a prepared `.nbt` structure and use a marker inside it as the real spawn point. This is useful for starter houses, islands, lobbies, map introductions, and modpacks where the first moments of the game should happen in a specific place.
 
 It can load structures from your mod resources, datapacks, other mods, world files, or external `.nbt` files in the config folder. If you do not want to place any structure, the mod can simply send players to a chosen dimension and create a start position there.
@@ -17,6 +19,8 @@ Suggestions for future development and bug reports can be submitted in the issue
 ## Русский
 
 Customizable Player Spawn меняет то, как игроки впервые появляются в мире. С этим модом можно задать собственную стартовую точку вместо обычного спавна.
+
+Эта сборка предназначена для Minecraft `1.21.11` на Fabric; для запуска нужны Fabric API и Java 21.
 
 Мод умеет размещать подготовленную `.nbt` структуру и использовать маркер внутри неё как настоящую точку спавна. Это удобно для стартовых домов, островов, лобби, вступительных зон на картах и сборок, где важно, чтобы первые минуты игры проходили в заранее выбранном месте.
 

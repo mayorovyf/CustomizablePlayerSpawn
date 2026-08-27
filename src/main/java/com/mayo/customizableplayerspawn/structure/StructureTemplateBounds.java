@@ -8,8 +8,7 @@ import net.minecraft.core.Vec3i;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.Blocks;
 
 public record StructureTemplateBounds(
@@ -52,8 +51,8 @@ public record StructureTemplateBounds(
     }
 
     public static StructureTemplateBounds compute(CompoundTag structureTag, Vec3i templateSize) {
-        ListTag palette = structureTag.getList("palette", Tag.TAG_COMPOUND);
-        ListTag blocks = structureTag.getList("blocks", Tag.TAG_COMPOUND);
+        ListTag palette = structureTag.getListOrEmpty("palette");
+        ListTag blocks = structureTag.getListOrEmpty("blocks");
         int minX = Integer.MAX_VALUE;
         int minY = Integer.MAX_VALUE;
         int minZ = Integer.MAX_VALUE;
@@ -66,25 +65,25 @@ public record StructureTemplateBounds(
         Map<Long, Integer> supportBottomYByColumn = new LinkedHashMap<>();
 
         for (int i = 0; i < blocks.size(); i++) {
-            CompoundTag blockTag = blocks.getCompound(i);
-            int stateIndex = blockTag.getInt("state");
+            CompoundTag blockTag = blocks.getCompoundOrEmpty(i);
+            int stateIndex = blockTag.getIntOr("state", -1);
             if (stateIndex < 0 || stateIndex >= palette.size()) {
                 continue;
             }
 
-            ResourceLocation blockId = ResourceLocation.tryParse(palette.getCompound(stateIndex).getString("Name"));
+            Identifier blockId = Identifier.tryParse(palette.getCompoundOrEmpty(stateIndex).getStringOr("Name", ""));
             if (blockId == null || isIgnoredTemplateBlock(blockId)) {
                 continue;
             }
 
-            ListTag pos = blockTag.getList("pos", Tag.TAG_INT);
+            ListTag pos = blockTag.getListOrEmpty("pos");
             if (pos.size() < 3) {
                 continue;
             }
 
-            int x = pos.getInt(0);
-            int y = pos.getInt(1);
-            int z = pos.getInt(2);
+            int x = pos.getIntOr(0, 0);
+            int y = pos.getIntOr(1, 0);
+            int z = pos.getIntOr(2, 0);
             minX = Math.min(minX, x);
             minY = Math.min(minY, y);
             minZ = Math.min(minZ, z);
@@ -170,13 +169,13 @@ public record StructureTemplateBounds(
         return (int) column;
     }
 
-    private static boolean isIgnoredTemplateBlock(ResourceLocation blockId) {
+    private static boolean isIgnoredTemplateBlock(Identifier blockId) {
         return blockId.equals(BuiltInRegistries.BLOCK.getKey(Blocks.AIR))
                 || blockId.equals(BuiltInRegistries.BLOCK.getKey(Blocks.STRUCTURE_VOID))
                 || blockId.equals(BuiltInRegistries.BLOCK.getKey(Blocks.BARRIER));
     }
 
-    private static boolean isTemplateAnchorBlock(ResourceLocation blockId) {
+    private static boolean isTemplateAnchorBlock(Identifier blockId) {
         String path = blockId.getPath();
         if (path.contains("leaves")
                 || path.contains("vine")

@@ -10,7 +10,7 @@ import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -185,7 +185,7 @@ public final class SpawnAnchorResolver {
             return Optional.empty();
         }
 
-        ResourceLocation markerBlockId = ResourceLocation.tryParse(markerBlockName);
+        Identifier markerBlockId = Identifier.tryParse(markerBlockName);
         if (markerBlockId == null) {
             CustomizablePlayerSpawnMod.LOGGER.error("Configured anchor.markerBlock {} is not a valid resource location.", markerBlockName);
             return Optional.empty();
@@ -213,8 +213,8 @@ public final class SpawnAnchorResolver {
 
     private boolean isMatchingDataMarker(CompoundTag tag, String markerName) {
         return tag != null
-                && STRUCTURE_BLOCK_DATA_MODE.equals(tag.getString(STRUCTURE_BLOCK_MODE_TAG))
-                && markerName.equals(tag.getString(STRUCTURE_BLOCK_METADATA_TAG));
+                && STRUCTURE_BLOCK_DATA_MODE.equals(tag.getStringOr(STRUCTURE_BLOCK_MODE_TAG, ""))
+                && markerName.equals(tag.getStringOr(STRUCTURE_BLOCK_METADATA_TAG, ""));
     }
 
     private record AnchorCandidate(BlockPos pos, String source, List<BlockPos> markerBlocksToRemove) {

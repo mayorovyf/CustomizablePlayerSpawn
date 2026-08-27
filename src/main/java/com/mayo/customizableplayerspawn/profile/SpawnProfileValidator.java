@@ -5,7 +5,7 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.Blocks;
 
 public final class SpawnProfileValidator {
@@ -24,12 +24,12 @@ public final class SpawnProfileValidator {
             errors.add("id is empty");
         }
 
-        if (ResourceLocation.tryParse(profile.targetDimension()) == null) {
+        if (Identifier.tryParse(profile.targetDimension()) == null) {
             errors.add("dimension is not a valid resource location: " + profile.targetDimension());
         }
 
-        validateResourceLocationList("placement.allowedBiomes", profile.allowedBiomes(), errors);
-        validateResourceLocationList("placement.forbiddenSurfaceBlocks", profile.placement().forbiddenSurfaceBlocks(), errors);
+        validateIdentifierList("placement.allowedBiomes", profile.allowedBiomes(), errors);
+        validateIdentifierList("placement.forbiddenSurfaceBlocks", profile.placement().forbiddenSurfaceBlocks(), errors);
 
         if (profile.hasExternalStructureFile()) {
             if (profile.externalStructureTemplatePath().isEmpty()) {
@@ -37,7 +37,7 @@ public final class SpawnProfileValidator {
             } else if (!Files.isRegularFile(profile.externalStructureTemplatePath().get())) {
                 errors.add("structure file does not exist: " + profile.externalStructureTemplatePath().get());
             }
-        } else if (profile.hasStructureTemplate() && ResourceLocation.tryParse(profile.structure().template()) == null) {
+        } else if (profile.hasStructureTemplate() && Identifier.tryParse(profile.structure().template()) == null) {
             errors.add("structure template id is invalid: " + profile.structure().template());
         }
 
@@ -85,9 +85,9 @@ public final class SpawnProfileValidator {
                 : SpawnProfileValidationResult.invalid(errors, warnings);
     }
 
-    private static void validateResourceLocationList(String key, List<String> values, List<String> errors) {
+    private static void validateIdentifierList(String key, List<String> values, List<String> errors) {
         for (String value : values) {
-            if (ResourceLocation.tryParse(value) == null) {
+            if (Identifier.tryParse(value) == null) {
                 errors.add(key + " contains invalid id: " + value);
             }
         }
@@ -100,13 +100,13 @@ public final class SpawnProfileValidator {
     }
 
     private static void validateBlock(String key, String value, List<String> errors) {
-        ResourceLocation id = ResourceLocation.tryParse(value);
+        Identifier id = Identifier.tryParse(value);
         if (id == null) {
             errors.add(key + " is not a valid resource location: " + value);
             return;
         }
 
-        if (!BuiltInRegistries.BLOCK.containsKey(id) || BuiltInRegistries.BLOCK.get(id) == Blocks.AIR) {
+        if (BuiltInRegistries.BLOCK.getOptional(id).filter(block -> block != Blocks.AIR).isEmpty()) {
             errors.add(key + " does not exist as a loaded block: " + value);
         }
     }
